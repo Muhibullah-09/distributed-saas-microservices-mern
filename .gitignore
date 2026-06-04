@@ -1,0 +1,10 @@
+node_modules
+.pnpm-store
+dist
+.next
+coverage
+.env
+*.log
+*.tsbuildinfo
+.DS_Store
+packages/database/prisma/dev.db

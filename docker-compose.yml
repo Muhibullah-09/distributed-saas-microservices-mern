@@ -1,0 +1,203 @@
+x-service-environment: &service-environment
+  DATABASE_URL: postgresql://postgres:postgres@postgres:5432/ecommerce_microservices?schema=public
+  AUTH_SERVICE_URL: http://auth-service:3001
+  CATALOG_SERVICE_URL: http://catalog-service:3002
+  CART_SERVICE_URL: http://cart-service:3003
+  ORDER_SERVICE_URL: http://order-service:3004
+  INVENTORY_SERVICE_URL: http://inventory-service:3005
+  NOTIFICATION_SERVICE_URL: http://notification-service:3006
+
+x-node-service: &node-service
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.node
+  restart: unless-stopped
+  networks:
+    - ecommerce
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 10s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ecommerce_microservices
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecommerce_microservices"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - ecommerce
+
+  db-init:
+    <<: *node-service
+    restart: "no"
+    environment:
+      <<: *service-environment
+    command: ["sh", "-c", "pnpm db:migrate && pnpm db:seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth-service:
+    <<: *node-service
+    environment:
+      <<: *service-environment
+      APP_NAME: auth-service
+      PORT: 3001
+    ports:
+      - "${AUTH_PORT:-3001}:3001"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  catalog-service:
+    <<: *node-service
+    environment:
+      <<: *service-environment
+      APP_NAME: catalog-service
+      PORT: 3002
+    ports:
+      - "${CATALOG_PORT:-3002}:3002"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3002/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  cart-service:
+    <<: *node-service
+    environment:
+      <<: *service-environment
+      APP_NAME: cart-service
+      PORT: 3003
+    ports:
+      - "${CART_PORT:-3003}:3003"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3003/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  inventory-service:
+    <<: *node-service
+    environment:
+      <<: *service-environment
+      APP_NAME: inventory-service
+      PORT: 3005
+    ports:
+      - "${INVENTORY_PORT:-3005}:3005"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3005/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  notification-service:
+    <<: *node-service
+    environment:
+      <<: *service-environment
+      APP_NAME: notification-service
+      PORT: 3006
+    ports:
+      - "${NOTIFICATION_PORT:-3006}:3006"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3006/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  order-service:
+    <<: *node-service
+    environment:
+      <<: *service-environment
+      APP_NAME: order-service
+      PORT: 3004
+    ports:
+      - "${ORDER_PORT:-3004}:3004"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      inventory-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3004/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  api-gateway:
+    <<: *node-service
+    environment:
+      <<: *service-environment
+      APP_NAME: api-gateway
+      PORT: 3000
+    ports:
+      - "${API_GATEWAY_PORT:-3000}:3000"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  web:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.node
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${API_GATEWAY_PORT:-3000}
+    environment:
+      APP_NAME: web
+      NEXT_PUBLIC_API_URL: http://localhost:${API_GATEWAY_PORT:-3000}
+    ports:
+      - "${WEB_PORT:-3007}:3007"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3007/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+
+  adminer:
+    image: adminer:5
+    restart: unless-stopped
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ecommerce
+
+volumes:
+  postgres-data:
+
+networks:
+  ecommerce:
+    driver: bridge

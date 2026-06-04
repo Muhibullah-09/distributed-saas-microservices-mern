@@ -1,0 +1,24 @@
+{
+  "name": "@ecommerce/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "start": "next start -p 3007",
+    "dev": "next dev -p 3007",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@ecommerce/shared": "workspace:*",
+    "next": "16.2.7",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/react": "19.2.16",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "5.9.3"
+  }
+}

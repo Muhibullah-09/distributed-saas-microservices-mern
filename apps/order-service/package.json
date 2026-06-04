@@ -1,0 +1,28 @@
+{
+  "name": "@ecommerce/order-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "dev": "tsx watch src/main.ts",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@ecommerce/database": "workspace:*",
+    "@ecommerce/shared": "workspace:*",
+    "@nestjs/axios": "4.0.1",
+    "@nestjs/common": "11.1.24",
+    "@nestjs/core": "11.1.24",
+    "@nestjs/platform-express": "11.1.24",
+    "axios": "1.17.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "tsx": "4.22.4",
+    "typescript": "5.9.3"
+  }
+}
